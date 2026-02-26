@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orchestrator 工作流程</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .section {
+            padding: 40px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .section:last-child {
+            border-bottom: none;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 25px;
+            font-size: 1.8em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section h2::before {
+            content: '';
+            width: 4px;
+            height: 30px;
+            background: #764ba2;
+            border-radius: 2px;
+        }
+
+        /* 双层架构 */
+        .architecture {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .layer {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid #e9ecef;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .layer:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .layer.orchestrator {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        }
+
+        .layer.agents {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(118, 75, 162, 0.1) 0%, rgba(237, 100, 166, 0.1) 100%);
+        }
+
+        .layer h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.4em;
+        }
+
+        .layer ul {
+            list-style: none;
+        }
+
+        .layer li {
+            padding: 10px 0;
+            padding-left: 30px;
+            position: relative;
+        }
+
+        .layer li::before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        /* 工作流程图 */
+        .workflow {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            transition: transform 0.2s;
+        }
+
+        .step:hover {
+            transform: translateX(10px);
+        }
+
+        .step-number {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .step-desc {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        /* 工具优先级 */
+        .tools {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .tool {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 25px;
+            border-radius: 15px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #fff 100%);
+            border: 2px solid #e9ecef;
+        }
+
+        .tool.priority-1 {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(102, 126, 234, 0.05) 100%);
+        }
+
+        .tool.priority-2 {
+            border-color: #9b59b6;
+            background: linear-gradient(135deg, rgba(155, 89, 182, 0.15) 0%, rgba(155, 89, 182, 0.05) 100%);
+        }
+
+        .tool.priority-3 {
+            border-color: #ec4899;
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(236, 72, 153, 0.05) 100%);
+        }
+
+        .tool-badge {
+            width: 60px;
+            height: 60px;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .tool-info {
+            flex: 1;
+        }
+
+        .tool-name {
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-bottom: 5px;
+        }
+
+        .tool-status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .tool-status.available {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .tool-status.unavailable {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .tool-automation {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .tool-automation.yes {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .tool-automation.no {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* 使用示例 */
+        .example {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 25px;
+            border-radius: 10px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            overflow-x: auto;
+        }
+
+        .example .prompt {
+            color: #4ec9b0;
+        }
+
+        .example .command {
+            color: #ce9178;
+        }
+
+        .example .comment {
+            color: #6a9955;
+        }
+
+        .example .string {
+            color: #ce9178;
+        }
+
+        .info-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+
+        .info-box h4 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .info-box p {
+            color: #856404;
+            margin-bottom: 0;
+        }
+
+        .success-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+
+        .success-box h4 {
+            color: #155724;
+            margin-bottom: 10px;
+        }
+
+        .success-box p {
+            color: #155724;
+            margin-bottom: 0;
+        }
+
+        /* Footer */
+        .footer {
+            background: #f8f9fa;
+            padding: 30px;
+            text-align: center;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .architecture {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Orchestrator 工作流程</h1>
+            <p>基于 nanobot 的双层代理编排系统</p>
+        </div>
+
+        <!-- 双层架构 -->
+        <div class="section">
+            <h2>双层架构</h2>
+            <div class="architecture">
+                <div class="layer orchestrator">
+                    <h3>🎯 编排层 (nanobot)</h3>
+                    <ul>
+                        <li>持有业务上下文</li>
+                        <li>管理任务队列</li>
+                        <li>生成精准 prompt</li>
+                        <li>监控代理进度</li>
+                        <li>失败重试处理</li>
+                    </ul>
+                </div>
+                <div class="layer agents">
+                    <h3>⚡ 执行层 (Agents)</h3>
+                    <ul>
+                        <li>专注编码任务</li>
+                        <li>独立 tmux 会话</li>
+                        <li>独立 git worktree</li>
+                        <li>接收具体指令</li>
+                        <li>自动创建 PR</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 工作流程 -->
+        <div class="section">
+            <h2>工作流程</h2>
+            <div class="workflow">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <div class="step-title">任务接收</div>
+                        <div class="step-desc">用户提交任务 → nanobot 分析需求</div>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <div class="step-title">创建 Worktree</div>
+                        <div class="step-desc">独立的 git 工作区，不影响主分支</div>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <div class="step-title">启动代理</div>
+                        <div class="step-desc">按优先级选择 claude/opencode/qwen，在 tmux 会话中运行</div>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <div class="step-content">
+                        <div class="step-title">编码执行</div>
+                        <div class="step-desc">代理完成任务 → 运行测试 → 创建 PR</div>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">5</div>
+                    <div class="step-content">
+                        <div class="step-title">监控检查</div>
+                        <div class="step-desc">wait_for_pr.sh 持续监控，PR创建后自动发送退出指令</div>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">6</div>
+                    <div class="step-content">
+                        <div class="step-title">人工审查</div>
+                        <div class="step-desc">CI 通过后通知用户，进行代码审查和合并</div>
+                    </div>
+                </div>
+            </div>
+            <div class="success-box">
+                <h4>✅ 自动化特性</h4>
+                <p>PR 创建后会自动发送 exit 指令给代理，无需人工干预。</p>
+            </div>
+        </div>
+
+        <!-- 工具优先级 -->
+        <div class="section">
+            <h2>执行工具优先级</h2>
+            <div class="tools">
+                <div class="tool priority-1">
+                    <div class="tool-badge">🔥</div>
+                    <div class="tool-info">
+                        <div class="tool-name">opencode</div>
+                        <div class="tool-status available">✓ 已安装 (v1.2.6)</div>
+                        <div class="tool-automation yes">🤖 CLI 模式: opencode run "message"</div>
+                    </div>
+                </div>
+                <div class="tool priority-2">
+                    <div class="tool-badge">⭐</div>
+                    <div class="tool-info">
+                        <div class="tool-name">claude code</div>
+                        <div class="tool-status available">✓ 已安装 (v2.1.55)</div>
+                        <div class="tool-automation yes">🤖 CLI: claude "prompt"</div>
+                    </div>
+                </div>
+                <div class="tool priority-3">
+                    <div class="tool-badge">🌙</div>
+                    <div class="tool-info">
+                        <div class="tool-name">qwen code</div>
+                        <div class="tool-status available">✓ 已安装 (v0.10.6)</div>
+                        <div class="tool-automation yes">🤖 CLI: qwen "prompt"</div>
+                    </div>
+                </div>
+            </div>
+            <div class="info-box">
+                <h4>💡 说明</h4>
+                <p>所有三个工具都支持 CLI 模式，可以完全自动化运行。opencode 现在支持 `opencode run` 命令进行非交互式操作。</p>
+            </div>
+        </div>
+
+        <!-- 使用示例 -->
+        <div class="section">
+            <h2>使用示例</h2>
+            <div class="example">
+                <span class="prompt">$</span> <span class="command">~/.nanobot/orchestrator/start_agent.sh</span> \
+                <span class="string">auth-jwt</span> \
+                <span class="string">"实现JWT认证中间件"</span> \
+                <span class="string">myrepo</span> \
+                <span class="string">main</span>
+                <br><br>
+                <span class="comment"># 输出:</span>
+                <span class="comment">📂 创建 worktree: ../worktree-auth-jwt</span>
+                <br>
+                <span class="comment">🤖 选择代理: claude</span>
+                <br>
+                <span class="comment">🧵 创建 tmux 会话: agent-auth-jwt</span>
+                <br>
+                <span class="comment">📝 创建任务记录</span>
+                <br>
+                <span class="comment">⏳ 启动 PR 监控</span>
+                <br>
+                <span class="comment">✅ 任务已启动</span>
+                <br><br>
+                <span class="comment"># 查看任务状态:</span>
+                <span class="prompt">$</span> <span class="command">cat ~/.nanobot/orchestrator/tasks/auth-jwt.json</span>
+                <br><br>
+                <span class="comment"># 查看代理会话:</span>
+                <span class="prompt">$</span> <span class="command">tmux attach -t agent-auth-jwt</span>
+                <br><br>
+                <span class="comment"># 查看 PR 监控日志:</span>
+                <span class="prompt">$</span> <span class="command">tail -f ~/.nanobot/orchestrator/logs/wait_for_pr_auth-jwt.log</span>
+                <br><br>
+                <span class="comment"># 手动运行监控:</span>
+                <span class="prompt">$</span> <span class="command">~/.nanobot/orchestrator/monitor.sh</span>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>🐈 Powered by nanobot | 双层代理编排系统</p>
+        </div>
+    </div>
+</body>
+</html>
